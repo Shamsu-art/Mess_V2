@@ -541,16 +541,28 @@
     }
 
     function formatDateDDMMYYYY(dStr) {
-      if (!dStr) return '-';
-      let d = new Date(dStr);
-      if (!isNaN(d.getTime())) {
-        let day = String(d.getDate()).padStart(2, '0');
-        let month = String(d.getMonth() + 1).padStart(2, '0');
-        let year = d.getFullYear();
-        return `${day}-${month}-${year}`;
-      }
-      return dStr;
-    }
+  if (!dStr) return '-';
+  let str = String(dStr).trim();
+
+  let dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmyMatch) {
+    let day = dmyMatch[1].padStart(2, '0');
+    let month = dmyMatch[2].padStart(2, '0');
+    let year = dmyMatch[3];
+    return `${day}/${month}/${year}`;
+  }
+
+  let d = new Date(str);
+  if (!isNaN(d.getTime())) {
+    let day = String(d.getDate()).padStart(2, '0');
+    let month = String(d.getMonth() + 1).padStart(2, '0');
+    let year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  }
+
+  return str;
+}
+
 
     function parseMonthYearStr(mStr) {
       if (!mStr) return { monthNum: 1, yearNum: 2026, monthName: 'January' };
