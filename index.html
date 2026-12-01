@@ -216,10 +216,6 @@
           <img src="https://lh3.googleusercontent.com/d/1xS4_2a81YHXvBDSPSnJJ_WE8s7-0cuuc" alt="Logo" class="rounded-circle mb-1 border shadow-sm" style="width: 170px; height: 170px; object-fit: cover;">
           <h5 class="fw-bold text-primary mt-2" style="font-size: 1.15rem;">MEMBER LOGIN</h5>
         </div>
-        
-        <div id="loginErrorAlert" class="alert alert-danger py-2 small d-none text-center" role="alert">
-          മൊബൈൽ നമ്പറോ ജനിച്ച വർഷമോ തെറ്റാണ്! കൃത്യമായി പരിശോധിക്കുക.
-        </div>
 
         <form id="loginForm" onsubmit="handleLogin(event)">
           <div class="mb-3">
@@ -414,7 +410,7 @@
     </div>
   </div>
   
-  <!-- 🔄 LOADING MODAL -->
+  <!-- 🔄 LOADING & LOGIN NOTIFICATION MODAL -->
   <div class="modal fade" id="loadingModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content rounded-4 border-0 shadow text-center p-4 bg-body">
@@ -422,14 +418,25 @@
           <div class="spinner-border text-primary mx-auto mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
           <h6 class="fw-bold text-primary mb-2" style="font-size: 0.95rem;">WELCOME</h6>
           <h6 class="fw-bold text-body mb-1">BIN HUMAIDAN ROOM 110</h6>
-          <p class="text-muted small m-0"> Verifying...</p>
+          <p class="text-muted small m-0">Verifying...</p>
         </div>
 
         <div id="generalSpinnerBox" class="d-none">
           <div class="spinner-border text-primary mx-auto mb-3" style="width: 2.5rem; height: 2.5rem;" role="status"></div>
-          <p class="fw-bold text-body m-0" id="generalLoadingText"> Loading...</p>
+          <p class="fw-bold text-body m-0" id="generalLoadingText">Loading...</p>
         </div>
 
+        <!-- ❌ WRONG NUMBER / ERROR NOTIFICATION INSIDE POPUP -->
+        <div id="loginErrorBox" class="d-none">
+          <div class="text-danger mb-2">
+            <i class="bi bi-exclamation-circle-fill" style="font-size: 2.5rem;"></i>
+          </div>
+          <h6 class="fw-bold text-danger mb-2">LOGIN FAILED!</h6>
+          <p class="text-body small mb-3" id="loginPopupErrorText">മൊബൈൽ നമ്പറോ ജനിച്ച വർഷമോ തെറ്റാണ്! കൃത്യമായി പരിശോധിക്കുക.</p>
+          <button type="button" class="btn btn-danger btn-sm w-100 rounded-pill fw-bold" onclick="closeLoadingModalAndReset()">Back to Login</button>
+        </div>
+
+        <!-- 🚫 CLOSED STATUS NOTIFICATION INSIDE POPUP -->
         <div id="closedAlertBox" class="d-none">
           <h5 class="fw-bold text-primary mb-3">WELCOME<br><span style="font-size: 0.85rem;" class="text-body">BIN HUMAIDAN ROOM 110</span></h5>
           <h4 class="fw-bold text-danger mb-2">SORRY!</h4>
@@ -507,6 +514,32 @@
       fetchDataSilent();
     };
 
+    function showPopupState(stateName, customErrorMsg) {
+      document.getElementById('loginWelcomeBox').classList.add('d-none');
+      document.getElementById('generalSpinnerBox').classList.add('d-none');
+      document.getElementById('loginErrorBox').classList.add('d-none');
+      document.getElementById('closedAlertBox').classList.add('d-none');
+
+      if (stateName === 'welcome') {
+        document.getElementById('loginWelcomeBox').classList.remove('d-none');
+      } else if (stateName === 'spinner') {
+        document.getElementById('generalSpinnerBox').classList.remove('d-none');
+      } else if (stateName === 'error') {
+        if (customErrorMsg) {
+          document.getElementById('loginPopupErrorText').innerText = customErrorMsg;
+        } else {
+          document.getElementById('loginPopupErrorText').innerText = "മൊബൈൽ നമ്പറോ ജനിച്ച വർഷമോ തെറ്റാണ്! കൃത്യമായി പരിശോധിക്കുക.";
+        }
+        document.getElementById('loginErrorBox').classList.remove('d-none');
+      } else if (stateName === 'closed') {
+        document.getElementById('closedAlertBox').classList.remove('d-none');
+      }
+
+      if (myLoadingModal) {
+        myLoadingModal.show();
+      }
+    }
+
     function toggleTheme() {
       let currentTheme = document.documentElement.getAttribute('data-bs-theme');
       let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
@@ -541,28 +574,27 @@
     }
 
     function formatDateDDMMYYYY(dStr) {
-  if (!dStr) return '-';
-  let str = String(dStr).trim();
+      if (!dStr) return '-';
+      let str = String(dStr).trim();
 
-  let dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (dmyMatch) {
-    let day = dmyMatch[1].padStart(2, '0');
-    let month = dmyMatch[2].padStart(2, '0');
-    let year = dmyMatch[3];
-    return `${day}/${month}/${year}`;
-  }
+      let dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (dmyMatch) {
+        let day = dmyMatch[1].padStart(2, '0');
+        let month = dmyMatch[2].padStart(2, '0');
+        let year = dmyMatch[3];
+        return `${day}/${month}/${year}`;
+      }
 
-  let d = new Date(str);
-  if (!isNaN(d.getTime())) {
-    let day = String(d.getDate()).padStart(2, '0');
-    let month = String(d.getMonth() + 1).padStart(2, '0');
-    let year = d.getFullYear();
-    return `${day}/${month}/${year}`;
-  }
+      let d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        let day = String(d.getDate()).padStart(2, '0');
+        let month = String(d.getMonth() + 1).padStart(2, '0');
+        let year = d.getFullYear();
+        return `${day}/${month}/${year}`;
+      }
 
-  return str;
-}
-
+      return str;
+    }
 
     function parseMonthYearStr(mStr) {
       if (!mStr) return { monthNum: 1, yearNum: 2026, monthName: 'January' };
@@ -600,13 +632,9 @@
 
     function loadDataWithSpinner(month) {
       if (myLoadingModal) {
-        document.getElementById('loginWelcomeBox').classList.add('d-none');
-        document.getElementById('closedAlertBox').classList.add('d-none');
-        document.getElementById('generalSpinnerBox').classList.remove('d-none');
-        
         let monthDisplayName = getMalayalamMonthNameStr(month);
         document.getElementById('generalLoadingText').innerText = `${monthDisplayName} മാസത്തെ വിവരങ്ങൾ ലോഡ് ചെയ്യുന്നു...`;
-        myLoadingModal.show();
+        showPopupState('spinner');
       }
       let requestUrl = API_URL + '?t=' + new Date().getTime();
       if (month) requestUrl += '&month=' + encodeURIComponent(month);
@@ -655,36 +683,28 @@
       let dobInput = document.getElementById('loginDob').value.trim();
       let rememberMe = document.getElementById('rememberMeCheck').checked;
 
-      let errorAlert = document.getElementById('loginErrorAlert');
-      errorAlert.classList.add('d-none');
-
       let startTime = new Date().getTime();
-      if (myLoadingModal) {
-        document.getElementById('generalSpinnerBox').classList.add('d-none');
-        document.getElementById('closedAlertBox').classList.add('d-none');
-        document.getElementById('loginWelcomeBox').classList.remove('d-none');
-        myLoadingModal.show();
-      }
+      showPopupState('welcome');
 
       let executeLogin = (data) => {
         globalData = data;
 
-        let matchedUser = globalData.summary.find(m => {
-          let mPhone = cleanPhone(m.phone);
-          let mDob = m.dob ? m.dob.toString().trim() : '';
-          return mPhone === phoneInput && mDob === dobInput;
-        });
+        let matchedUser = (globalData && Array.isArray(globalData.summary))
+          ? globalData.summary.find(m => {
+              let mPhone = cleanPhone(m.phone);
+              let mDob = m.dob ? m.dob.toString().trim() : '';
+              return mPhone === phoneInput && mDob === dobInput;
+            })
+          : null;
 
         let finishAction = () => {
           if (!matchedUser) {
-            if (myLoadingModal) myLoadingModal.hide();
-            errorAlert.classList.remove('d-none');
+            showPopupState('error', "മൊബൈൽ നമ്പറോ ജനിച്ച വർഷമോ തെറ്റാണ്! കൃത്യമായി പരിശോധിക്കുക.");
             return;
           }
 
           if (matchedUser.status && matchedUser.status.toLowerCase() === 'closed') {
-            document.getElementById('loginWelcomeBox').classList.add('d-none');
-            document.getElementById('closedAlertBox').classList.remove('d-none');
+            showPopupState('closed');
             return;
           }
 
@@ -753,8 +773,7 @@
             executeLogin(data);
           })
           .catch(err => {
-            if (myLoadingModal) myLoadingModal.hide();
-            showToast("ലോഗിൻ ചെയ്യുന്നതിൽ തടസ്സം നേരിട്ടു: " + err.message, false);
+            showPopupState('error', "ലോഗിൻ ചെയ്യുന്നതിൽ തടസ്സം നേരിട്ടു: " + err.message);
           });
       }
     }
@@ -1369,7 +1388,6 @@
       myMemberModal.show();
     }
 
-    
     function showMemberTransactions(memberId, memberName) {
       let mIdTrim = memberId.toString().trim().toLowerCase();
       let mNameTrim = memberName ? memberName.toString().trim().toLowerCase() : '';
@@ -1677,11 +1695,8 @@
       let newPhoto = uploadedBase64Image || loggedInUser.photo || '';
 
       if (myLoadingModal) {
-        document.getElementById('loginWelcomeBox').classList.add('d-none');
-        document.getElementById('closedAlertBox').classList.add('d-none');
-        document.getElementById('generalSpinnerBox').classList.remove('d-none');
         document.getElementById('generalLoadingText').innerText = "പ്രൊഫൈൽ സേവ് ചെയ്യുന്നു...";
-        myLoadingModal.show();
+        showPopupState('spinner');
       }
       
       let payload = {
