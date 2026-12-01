@@ -596,6 +596,37 @@
       return str;
     }
 
+    function parseDateForSort(dStr) {
+      if (!dStr) return 0;
+      let str = String(dStr).trim();
+
+      let dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(.*))?$/);
+      if (dmyMatch) {
+        let day = parseInt(dmyMatch[1], 10);
+        let month = parseInt(dmyMatch[2], 10) - 1;
+        let year = parseInt(dmyMatch[3], 10);
+        let timePart = dmyMatch[4] ? ' ' + dmyMatch[4] : '';
+        let d = new Date(year, month, day);
+        if (timePart) {
+          let dtWithTime = new Date(`${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}${timePart}`);
+          if (!isNaN(dtWithTime.getTime())) return dtWithTime.getTime();
+        }
+        return isNaN(d.getTime()) ? 0 : d.getTime();
+      }
+
+      let d = new Date(str);
+      return isNaN(d.getTime()) ? 0 : d.getTime();
+    }
+
+    function sortRowsByDate(rows, dateIndex = 1, fallbackIndex = 0, order = 'desc') {
+      if (!Array.isArray(rows)) return [];
+      return [...rows].sort((a, b) => {
+        let tA = parseDateForSort(a[dateIndex] || a[fallbackIndex]);
+        let tB = parseDateForSort(b[dateIndex] || b[fallbackIndex]);
+        return order === 'asc' ? (tA - tB) : (tB - tA);
+      });
+    }
+
     function parseMonthYearStr(mStr) {
       if (!mStr) return { monthNum: 1, yearNum: 2026, monthName: 'January' };
       let parts = mStr.toString().trim().split(/[-/]/);
@@ -1247,10 +1278,15 @@
       }
       html += `</div>`;
 
-      let memberTx = globalData.recentExpenses.filter(e => {
-        let participants = e[7] ? e[7].toString().toLowerCase() : '';
-        return participants.includes(mIdTrim) || (mNameTrim && participants.includes(mNameTrim));
-      });
+      let memberTx = sortRowsByDate(
+        globalData.recentExpenses.filter(e => {
+          let participants = e[7] ? e[7].toString().toLowerCase() : '';
+          return participants.includes(mIdTrim) || (mNameTrim && participants.includes(mNameTrim));
+        }),
+        1,
+        0,
+        'desc'
+      );
 
       if (memberTx.length > 0) {
         html += `
@@ -1312,11 +1348,16 @@
       let isAdmin = loggedInUser && loggedInUser.role && loggedInUser.role.toLowerCase() === 'admin';
       let isViewingOther = isAdmin && !isSelf;
 
-      let payments = globalData.allPayments.filter(p => {
-        let payMonth = p[2] ? String(p[2]).trim() : '';
-        let mId = p[3] ? String(p[3]).trim() : '';
-        return payMonth === globalData.selectedMonth && (mId.toLowerCase() === memberId.toLowerCase() || mId.toLowerCase() === memberName.toLowerCase());
-      });
+      let payments = sortRowsByDate(
+        globalData.allPayments.filter(p => {
+          let payMonth = p[2] ? String(p[2]).trim() : '';
+          let mId = p[3] ? String(p[3]).trim() : '';
+          return payMonth === globalData.selectedMonth && (mId.toLowerCase() === memberId.toLowerCase() || mId.toLowerCase() === memberName.toLowerCase());
+        }),
+        1,
+        0,
+        'desc'
+      );
 
       let defaultCloseBtn = document.querySelector('#memberModal .modal-header .btn-close');
       if (defaultCloseBtn) defaultCloseBtn.style.display = isViewingOther ? 'none' : 'block';
@@ -1422,10 +1463,15 @@
         modalHeaderEl.appendChild(backBtn);
       }
 
-      let memberTx = globalData.recentExpenses.filter(e => {
-        let paidBy = e[4] ? e[4].toString().trim().toLowerCase() : '';
-        return (paidBy === mIdTrim) || (mNameTrim && paidBy === mNameTrim);
-      });
+      let memberTx = sortRowsByDate(
+        globalData.recentExpenses.filter(e => {
+          let paidBy = e[4] ? e[4].toString().trim().toLowerCase() : '';
+          return (paidBy === mIdTrim) || (mNameTrim && paidBy === mNameTrim);
+        }),
+        1,
+        0,
+        'desc'
+      );
 
       document.getElementById('memberModalSubTitle').innerText = `${memberName} - Total: ${memberTx.length}`;
 
@@ -1472,7 +1518,7 @@
       document.getElementById('memberModalLabel').innerHTML = `<i class="bi bi-cart-fill text-danger me-1"></i> ALL EXPENSES`;
       document.getElementById('memberModalSubTitle').innerText = `Total Expenses: AED ${globalData.totalExpenseMonth ? globalData.totalExpenseMonth.toFixed(2) : '0.00'}`;
 
-      let monthExpenses = globalData.recentExpenses || [];
+      let monthExpenses = sortRowsByDate(globalData.recentExpenses || [], 1, 0, 'desc');
 
       if (monthExpenses.length === 0) {
         document.getElementById('memberModalContent').innerHTML = `<div class="text-center text-muted py-4">ചിലവുകൾ ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല.</div>`;
@@ -1515,10 +1561,15 @@
 
       let payments = [];
       if (globalData && globalData.allPayments && Array.isArray(globalData.allPayments)) {
-        payments = globalData.allPayments.filter(p => {
-          let pMonth = p[2] ? String(p[2]).trim() : '';
-          return pMonth === globalData.selectedMonth;
-        });
+        payments = sortRowsByDate(
+          globalData.allPayments.filter(p => {
+            let pMonth = p[2] ? String(p[2]).trim() : '';
+            return pMonth === globalData.selectedMonth;
+          }),
+          1,
+          0,
+          'desc'
+        );
       }
 
       let totalCollected = globalData && globalData.totalPaymentsMonth ? globalData.totalPaymentsMonth : 0;
@@ -1561,7 +1612,7 @@
             <div class="d-flex justify-content-between align-items-center">
               <div>
                 <div class="fw-bold text-body mb-1" style="font-size: 0.95rem;"><i class="bi bi-person-fill me-1 text-secondary"></i>${resolvedName}</div>
-                <div class="text-muted mb-1" style="font-size: 0.75rem;"><i class="bi bi-calendar-event me-1 text-primary"></i>${formattedDate}</div>
+                <div class="text-muted mb-1" style="font-size:0.75rem;"><i class="bi bi-calendar-event me-1 text-primary"></i>${formattedDate}</div>
                 ${noteHtml}
               </div>
               <span class="fw-bold ${amtClass} fs-6">${amtText}</span>
